@@ -1536,6 +1536,10 @@ qboolean Netchan_CopyNormalFragments(netchan_t *chan)
 	SZ_Clear(&net_message);
 	MSG_BeginReading();
 
+	client_t *cl = nullptr;
+	if (chan->player_slot > 0 && chan->player_slot <= g_psvs.maxclients)
+		cl = &g_psvs.clients[chan->player_slot - 1];
+
 #ifdef REHLDS_FIXES
 	bool overflowed = false;
 #endif // REHLDS_FIXES
@@ -1586,9 +1590,9 @@ qboolean Netchan_CopyNormalFragments(netchan_t *chan)
 				return FALSE;
 			}
 			// compressed data is expected only after requesting resource list
-			else if (host_client->m_sendrescount == 0)
+			else if (!cl || cl->m_sendrescount == 0)
 			{
-				Con_DPrintf("%s:Incoming compressed normal fragment disallowed from %s\n", NET_AdrToString(chan->remote_address), host_client->name);
+				Con_DPrintf("%s:Incoming compressed normal fragment disallowed from %s\n", NET_AdrToString(chan->remote_address), cl ? cl->name : "<unknown>");
 				return FALSE;
 			}
 		}
@@ -1615,7 +1619,8 @@ qboolean Netchan_CopyNormalFragments(netchan_t *chan)
 		if (!success)
 		{
 			// Drop client if decompression was unsuccessful
-			SV_DropClient(host_client, FALSE, "Malformed/abnormal compressed data");
+			if (cl)
+				SV_DropClient(cl, FALSE, "Malformed/abnormal compressed data");
 			SZ_Clear(&net_message);
 			return FALSE;
 		}
@@ -1653,16 +1658,17 @@ qboolean Netchan_CopyFileFragments(netchan_t *chan)
 		return FALSE;
 	}
 
+	client_t *cl = nullptr;
+	if (chan->player_slot > 0 && chan->player_slot <= g_psvs.maxclients)
+		cl = &g_psvs.clients[chan->player_slot - 1];
+
 #ifdef REHLDS_FIXES
-	if (chan->player_slot > 0 && (chan->player_slot - 1) == host_client - g_psvs.clients)
+	// customization already uploaded with request by operator,
+	// do not accept any other customization
+	if (cl && cl->uploaddoneregistering)
 	{
-		// customization already uploaded with request by operator,
-		// do not accept any other customization
-		if (host_client->uploaddoneregistering)
-		{
-			SV_DropClient(host_client, FALSE, "Too many customization have been uploaded (unrequested customization)");
-			return FALSE;
-		}
+		SV_DropClient(cl, FALSE, "Too many customization have been uploaded (unrequested customization)");
+		return FALSE;
 	}
 #endif
 
@@ -1790,9 +1796,9 @@ qboolean Netchan_CopyFileFragments(netchan_t *chan)
 				return FALSE;
 			}
 			// compressed data is expected only after requesting resource list
-			else if (host_client->m_sendrescount == 0)
+			else if (!cl || cl->m_sendrescount == 0)
 			{
-				Con_DPrintf("%s:Incoming compressed file fragment disallowed from %s\n", NET_AdrToString(chan->remote_address), host_client->name);
+				Con_DPrintf("%s:Incoming compressed file fragment disallowed from %s\n", NET_AdrToString(chan->remote_address), cl ? cl->name : "<unknown>");
 				return FALSE;
 			}
 		}
@@ -1820,7 +1826,8 @@ qboolean Netchan_CopyFileFragments(netchan_t *chan)
 		if (!success)
 		{
 			// Drop client if decompression was unsuccessful
-			SV_DropClient(host_client, FALSE, "Malformed/abnormal compressed data");
+			if (cl)
+				SV_DropClient(cl, FALSE, "Malformed/abnormal compressed data");
 			SZ_Clear(&net_message);
 			Mem_Free(uncompressedBuffer);
 			return FALSE;

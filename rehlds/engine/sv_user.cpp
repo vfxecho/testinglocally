@@ -1479,6 +1479,8 @@ void SV_ParseStringCommand(client_t *pSenderClient)
 #endif
 
 	char *s = MSG_ReadString();
+	if (Q_strlen(s) >= MAX_CMD_LINE)
+		s[MAX_CMD_LINE - 1] = 0;
 	int ret = SV_ValidateClientCommand(s);
 	switch (ret)
 	{
@@ -1773,6 +1775,8 @@ void SV_ParseCvarValue(client_t *cl)
 {
 	char *value;
 	value = MSG_ReadString();
+	if (Q_strlen(value) >= MAX_CMD_LINE)
+		value[MAX_CMD_LINE - 1] = 0;
 	if (gNewDLLFunctions.pfnCvarValue)
 		gNewDLLFunctions.pfnCvarValue(cl->edict, value);
 
@@ -1788,6 +1792,8 @@ void SV_ParseCvarValue2(client_t *cl)
 	cvarName[sizeof(cvarName) - 1] = 0;
 
 	char* value = MSG_ReadString();
+	if (Q_strlen(value) >= MAX_CMD_LINE)
+		value[MAX_CMD_LINE - 1] = 0;
 
 	if (gNewDLLFunctions.pfnCvarValue2)
 		gNewDLLFunctions.pfnCvarValue2(cl->edict, requestID, cvarName, value);
